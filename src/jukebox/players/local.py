@@ -95,6 +95,9 @@ def natural_key(path: Path) -> list[Any]:
 class LocalPlayer(Player):
     name = "local"
 
+    SEEK_RETRIES = 20          # 20 x 0.1 s: mpv needs a moment to load a file before it can seek
+    SEEK_WAIT = 0.1
+
     def __init__(self, mpv: Mpv, root: Path, state_file: Path) -> None:
         self._mpv = mpv
         self._root = root.resolve()
@@ -153,14 +156,31 @@ class LocalPlayer(Player):
         self._mpv.command("loadfile", str(files[0]), "replace")
         for f in files[1:]:
             self._mpv.command("loadfile", str(f), "append")
-        saved = self._load_state().get(target)
-        if saved and saved["index"] < len(files):
-            self._mpv.command("set_property", "playlist-pos", saved["index"])
-            self._mpv.command("seek", saved["time"], "absolute")
-        self._mpv.command("set_property", "pause", False)
+        # mpv starts playing at loadfile, so the bookkeeping must be right BEFORE the fragile resume step below:
+        # an error there used to leave `_playing` False while mpv played, and the router then never stopped it.
         self._current = target
         self._stream = None
         self._playing = True
+        saved = self._load_state().get(target)
+        if saved and saved["index"] < len(files):
+            self._restore_position(saved["index"], saved["time"])
+        self._mpv.command("set_property", "pause", False)
+
+    def _restore_position(self, index: int, seconds: float) -> None:
+        """Jump to the saved track and time. Best effort: right after loadfile mpv may not have the file yet and
+        refuses to seek, so retry for a moment; if it still fails, play from the start of that track."""
+        try:
+            self._mpv.command("set_property", "playlist-pos", index)
+        except PlayerError:
+            log.warning("could not restore the playlist position", exc_info=True)
+            return
+        for _ in range(self.SEEK_RETRIES):
+            try:
+                self._mpv.command("seek", seconds, "absolute")
+                return
+            except PlayerError:
+                time.sleep(self.SEEK_WAIT)
+        log.warning("could not seek to the saved time %.1f s, playing from the start of the track", seconds)
 
     def _play_stream(self, url: str) -> None:
         if not url.startswith(("http://", "https://")):

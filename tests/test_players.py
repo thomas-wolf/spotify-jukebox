@@ -255,3 +255,64 @@ def test_stop_and_pause_also_silence_a_second_backend_that_plays():
     spotify.playing = folder.playing = True
     r.stop()
     assert not spotify.playing and not folder.playing
+
+
+# -- a failing resume-seek must not hide a playing backend from the router -----------------------------
+class SeekFailsMpv(FakeMpv):
+    """mpv refuses `seek` for the first `fail_seeks` tries (file not loaded yet), like right after loadfile."""
+
+    def __init__(self, fail_seeks):
+        super().__init__()
+        self.fail_seeks = fail_seeks
+
+    def command(self, *args):
+        if args[0] == "seek" and self.fail_seeks > 0:
+            self.fail_seeks -= 1
+            self.commands.append(args)
+            raise PlayerError("mpv seek: error running command")
+        return super().command(*args)
+
+
+def _saved_position(music, tmp_path):
+    state = tmp_path / "state" / "resume.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({"folder:book": {"index": 1, "time": 42.5}}))
+
+
+def test_resume_seek_is_retried_until_mpv_has_the_file(music, tmp_path, monkeypatch):
+    monkeypatch.setattr("jukebox.players.local.time.sleep", lambda s: None)
+    _saved_position(music, tmp_path)
+    mpv = SeekFailsMpv(fail_seeks=3)
+    p = LocalPlayer(mpv, music, tmp_path / "state" / "resume.json")
+    p.play("folder:book")
+    assert [c for c in mpv.commands if c[0] == "seek"] == [("seek", 42.5, "absolute")] * 4
+    assert ("set_property", "pause", False) in mpv.commands and p.is_playing()
+
+
+def test_resume_seek_that_never_works_does_not_abort_play(music, tmp_path, monkeypatch):
+    monkeypatch.setattr("jukebox.players.local.time.sleep", lambda s: None)
+    _saved_position(music, tmp_path)
+    mpv = SeekFailsMpv(fail_seeks=10**6)
+    p = LocalPlayer(mpv, music, tmp_path / "state" / "resume.json")
+    p.play("folder:book")                       # used to raise, leaving mpv playing but is_playing() False
+    assert p.is_playing()
+    assert ("set_property", "pause", False) in mpv.commands
+
+
+def test_router_stops_a_backend_whose_play_raised_half_way():
+    """Regression (2026-11-28): local play() raised after mpv had started; the next card then played in parallel."""
+    local, spotify = FakePlayer("local"), FakePlayer("spotify")
+
+    def half_started(target):
+        local.playing = True
+        raise PlayerError("seek failed")
+
+    local.play = half_started
+    r = PlayerRouter({"folder": local, "spotify": spotify})
+    with pytest.raises(PlayerError):
+        r.play("folder:x")
+    local.playing = False                        # the bug: the player's own flag says "not playing" ...
+    local_calls_before = len(local.calls)
+    r.play("spotify:y")
+    assert ("stop",) in local.calls[local_calls_before:]      # ... but the router stops it anyway
+    assert ("play", "spotify:y") in spotify.calls
