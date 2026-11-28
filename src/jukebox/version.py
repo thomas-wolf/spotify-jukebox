@@ -7,6 +7,8 @@ remembers the build it ran last in `<data_dir>/build.txt`; a different build at 
 from __future__ import annotations
 
 import os
+import re
+import urllib.request
 from pathlib import Path
 
 VERSION_FILE = "/opt/jukebox/VERSION"
@@ -38,3 +40,16 @@ def check_update(data_dir: Path, build: str | None = None) -> tuple[str, str] | 
         except OSError:
             return None
     return (old, build) if old and old != build else None
+
+
+def resolve_ref(repo: str, ref: str, timeout: float = 4.0, opener=urllib.request.urlopen) -> str | None:
+    """Full commit hash of `ref` (branch, tag or hash) in the GitHub repo `owner/name`, or None when it cannot be
+    looked up (offline, rate limit, unknown ref). Blocks for at most `timeout` seconds, so call it off the main loop."""
+    request = urllib.request.Request(f"https://api.github.com/repos/{repo}/commits/{ref}",
+                                     headers={"Accept": "application/vnd.github.sha", "User-Agent": "jukebox"})
+    try:
+        with opener(request, timeout=timeout) as response:
+            sha = response.read().decode("ascii", "replace").strip()
+    except (OSError, ValueError):
+        return None
+    return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else None

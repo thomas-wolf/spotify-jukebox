@@ -224,3 +224,70 @@ def test_pferdesound_pauses_and_resumes_the_music(tmp_path):
                 break
             time.sleep(0.05)
         assert done == expected
+
+
+def _deploy_rig(tmp_path, monkeypatch, sha, command=None):
+    """Pferdeanhaenger hooks with a fake display and a fake `jukebox-deploy`; returns (app, display_calls, started)."""
+    import importlib.util
+    from types import SimpleNamespace
+    import jukebox.version
+    spec = importlib.util.spec_from_file_location("hp", BOXES / "pferdeanhaenger" / "hooks.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(jukebox.version, "resolve_ref", lambda repo, ref: sha)
+    monkeypatch.setattr(jukebox.version, "installed_build", lambda: "aaa1111")
+    monkeypatch.setattr(mod.Path, "home", lambda: tmp_path)
+    shown, started = [], []
+
+    class FakePopen:
+        def __init__(self, cmd, **kw):
+            started.append(cmd)
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(mod.subprocess, "Popen", FakePopen)
+    display = SimpleNamespace(show_track=lambda title, artist, cover: shown.append(title))
+    sections = {"deploy": {"command": command or ["jd"]}}
+    app = SimpleNamespace(actions={}, display=display, players=SimpleNamespace(is_playing=lambda: False),
+                          cfg=SimpleNamespace(path=tmp_path / "config.toml", section=lambda n: sections.get(n, {})))
+    mod.setup(app)
+    return app, shown, started
+
+
+def _wait(cond):
+    import time
+    for _ in range(100):
+        if cond():
+            return
+        time.sleep(0.02)
+
+
+def test_deploy_installs_and_shows_the_commit_hash(tmp_path, monkeypatch):
+    sha = "9556c892562091fde7714170a9aafa1644038e21"
+    app, shown, started = _deploy_rig(tmp_path, monkeypatch, sha)
+    app.actions["deploy"]()
+    _wait(lambda: started)
+    assert started == [["jd", sha]]                   # exactly the commit that is shown, not the moving branch
+    assert shown == ["Update aaa1111 → 9556c89"]
+
+
+def test_deploy_falls_back_to_the_branch_when_github_is_not_reachable(tmp_path, monkeypatch):
+    app, shown, started = _deploy_rig(tmp_path, monkeypatch, None)
+    app.actions["deploy"]()
+    _wait(lambda: started)
+    assert started == [["jd", "develop"]]
+    assert shown == ["Update aaa1111 → develop"]
+
+
+def test_deploy_pressed_twice_quickly_starts_only_one_run(tmp_path, monkeypatch):
+    import threading
+    gate = threading.Event()
+    app, shown, started = _deploy_rig(tmp_path, monkeypatch, "a" * 40)
+    import jukebox.version
+    monkeypatch.setattr(jukebox.version, "resolve_ref", lambda repo, ref: (gate.wait(2), "a" * 40)[1])
+    app.actions["deploy"]()
+    app.actions["deploy"]()                           # while the GitHub lookup is still running
+    gate.set()
+    _wait(lambda: started)
+    assert len(started) == 1

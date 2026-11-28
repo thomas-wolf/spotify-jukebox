@@ -205,6 +205,8 @@ needed), `--cover file.jpg` tries your own cover.
 **Update message:** `jukebox-deploy` writes the installed build (short commit hash) to `/opt/jukebox/VERSION`. The
 service remembers the build it ran last (`<data_dir>/build.txt`); after an update the display shows `Update <old> -> <new>`
 for 8 s (the log says `updated from build ... to ...`). The first start after installing shows nothing.
+The Pferdeanhaenger chord looks up the commit hash of `[deploy] ref` (default `develop`) on GitHub first (`[deploy] repo`,
+at most 4 s), shows `Update <installed> → <hash>` and installs exactly that commit; offline it uses the branch name.
 
 **Where the cover comes from**
 

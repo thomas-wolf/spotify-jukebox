@@ -151,7 +151,8 @@ port = 8080
 folder = "~/.config/jukebox/pferd"   # synced from Dropbox: Jukebox2.0/boxes/pferdeanhaenger/pferd/ (any mp3/ogg/wav/flac/m4a)
 
 [deploy]                     # read by hooks.py: what the three-button chord runs
-# ref = "develop"            # branch or commit given to jukebox-deploy
+# ref = "develop"            # branch or commit; looked up on GitHub first, the box installs and shows that commit hash
+# repo = "thomas-wolf/spotify-jukebox"   # GitHub repository for that lookup
 # The service user needs permission (once, as root on the box; the image has it from now on):
 #   echo 'jukebox ALL=(root) NOPASSWD: /usr/local/sbin/jukebox-deploy' > /etc/sudoers.d/jukebox-deploy
 #   chmod 440 /etc/sudoers.d/jukebox-deploy
