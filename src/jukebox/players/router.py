@@ -38,8 +38,10 @@ class PlayerRouter:
                 except PlayerError:
                     log.warning("could not stop previous backend", exc_info=True)
         backend.set_volume(self._volume)
-        backend.play(target)
+        # Mark it active BEFORE play(): a backend that raised half way may already be playing, and the next play()
+        # must still stop it (seen: a failed resume-seek left the local player playing, unknown to the router).
         self._active = backend
+        backend.play(target)
         self.current_target = target
 
     def _current(self) -> Player | None:
