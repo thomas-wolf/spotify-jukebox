@@ -86,26 +86,38 @@ def setup(app):
 
     # --- three top buttons held together: install the newest build from GitHub -------------------------------------
     deploy_cfg = app.cfg.section("deploy")
-    deploy_state = {"proc": None}
+    deploy_state = {"proc": None, "busy": False}
+
+    def deploy_run():
+        try:
+            from jukebox.version import installed_build, resolve_ref
+            command = deploy_cfg.get("command", ["sudo", "-n", "/usr/local/sbin/jukebox-deploy"])
+            ref = deploy_cfg.get("ref", "develop")
+            repo = deploy_cfg.get("repo", "thomas-wolf/spotify-jukebox")
+            # Install exactly the commit that is shown (the branch may move meanwhile); offline: the ref as given.
+            sha = resolve_ref(repo, ref)
+            target = sha or ref
+            log_path = Path.home() / "deploy.log"
+            log.warning("deploy: started %s %s (output in %s); the service restarts at the end",
+                        command, target, log_path)
+            display = getattr(app, "display", None)
+            if display is not None:       # the new build is shown after the restart (jukebox.version)
+                display.show_track(f"Update {installed_build() or '?'} \u2192 {target[:7]}", "", None)
+            try:
+                out = open(log_path, "ab")
+                # own session: the script finishes with `systemctl restart jukebox`, which ends this process
+                deploy_state["proc"] = subprocess.Popen([*command, target], stdin=subprocess.DEVNULL, stdout=out,
+                                                        stderr=subprocess.STDOUT, start_new_session=True)
+            except OSError:
+                log.exception("deploy: could not start %s", command)
+        finally:
+            deploy_state["busy"] = False
 
     def deploy():
         proc = deploy_state["proc"]
-        if proc is not None and proc.poll() is None:
+        if deploy_state["busy"] or (proc is not None and proc.poll() is None):
             return  # already running
-        command = deploy_cfg.get("command", ["sudo", "-n", "/usr/local/sbin/jukebox-deploy"])
-        ref = deploy_cfg.get("ref", "develop")
-        log_path = Path.home() / "deploy.log"
-        log.warning("deploy: started %s %s (output in %s); the service restarts at the end", command, ref, log_path)
-        display = getattr(app, "display", None)
-        if display is not None:       # the new build is shown after the restart (jukebox.version)
-            from jukebox.version import installed_build
-            display.show_track(f"Update {installed_build() or '?'} \u2192 {ref}", "", None)
-        try:
-            out = open(log_path, "ab")
-            # own session: the script finishes with `systemctl restart jukebox`, which ends this process
-            deploy_state["proc"] = subprocess.Popen([*command, ref], stdin=subprocess.DEVNULL, stdout=out,
-                                                    stderr=subprocess.STDOUT, start_new_session=True)
-        except OSError:
-            log.exception("deploy: could not start %s", command)
+        deploy_state["busy"] = True       # the GitHub lookup runs in a thread, the main loop must not wait for it
+        threading.Thread(target=deploy_run, daemon=True, name="deploy").start()
 
     app.actions["deploy"] = deploy

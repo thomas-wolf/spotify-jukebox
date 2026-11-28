@@ -101,3 +101,50 @@ def test_deploy_build_is_the_short_commit_hash_of_the_tarball(tmp_path):
 
 def test_deploy_build_falls_back_to_the_ref_without_a_hash(tmp_path):
     assert _build_of(tmp_path, "spotify-jukebox-develop", ref="develop") == "develop"
+
+
+# -- resolve_ref: the commit the display shows and the box installs ------------------------------------------
+class _Response:
+    def __init__(self, body):
+        self._body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return self._body
+
+
+SHA = "9556c892562091fde7714170a9aafa1644038e21"
+
+
+def test_resolve_ref_returns_the_full_hash_from_github():
+    from jukebox.version import resolve_ref
+    seen = {}
+
+    def opener(request, timeout):
+        seen["url"], seen["timeout"], seen["accept"] = request.full_url, timeout, request.get_header("Accept")
+        return _Response(SHA.encode() + b"\n")
+
+    assert resolve_ref("thomas-wolf/spotify-jukebox", "develop", opener=opener) == SHA
+    assert seen["url"] == "https://api.github.com/repos/thomas-wolf/spotify-jukebox/commits/develop"
+    assert seen["accept"] == "application/vnd.github.sha" and seen["timeout"] > 0
+
+
+@pytest.mark.parametrize("failure", [OSError("offline"), ValueError("bad url")])
+def test_resolve_ref_is_none_when_github_cannot_be_reached(failure):
+    from jukebox.version import resolve_ref
+
+    def opener(request, timeout):
+        raise failure
+
+    assert resolve_ref("a/b", "develop", opener=opener) is None
+
+
+@pytest.mark.parametrize("body", [b"", b"Not Found", b'{"message": "rate limit"}', b"abc123"])
+def test_resolve_ref_ignores_answers_that_are_not_a_commit_hash(body):
+    from jukebox.version import resolve_ref
+    assert resolve_ref("a/b", "develop", opener=lambda r, timeout: _Response(body)) is None
