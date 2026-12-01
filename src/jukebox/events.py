@@ -31,6 +31,7 @@ UPDATED = "updated"            # data: old, new (the installed build changed sin
 ERROR = "error"                # data: message
 CARDS_SAVED = "cards_saved"    # cards.toml was written by the web interface
 CARDS_CHANGED = "cards_changed"  # cards.toml was replaced on disk (sync): reload it
+TICK = "tick"                  # every few seconds while the box runs (sleep timer, idle note on the display)
 
 
 @dataclass

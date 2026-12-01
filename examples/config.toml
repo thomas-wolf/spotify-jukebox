@@ -104,6 +104,11 @@ music = "pull"               # <remote>/music/ -> [local] root
 # delete = false             # true: music also loses files that were removed in the cloud
 # bwlimit = "2M"             # limit for the music download
 
+# Power the box off after this many minutes without playback (0 = never). The web page can change it.
+[sleep]
+minutes = 0
+display = true               # show "Idle 5 min, off in 10 min" on the display while the timer runs
+
 [web]
 enabled = true            # no password: trusted home network only
 port = 8080

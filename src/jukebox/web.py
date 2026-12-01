@@ -198,6 +198,8 @@ class Web:
         card = next((c for k, c in list(self.app.cards.items()) if last and k.lower() == last.lower()), None)
         s["last_card_known"] = card is not None
         s["last_card_name"] = card.name if card else ""
+        sleep = getattr(self.app, "sleep", None)     # set by the run command; None in tests and CLI commands
+        s["sleep"] = sleep.status() if sleep is not None else None
         return s
 
     def cards_json(self) -> list[dict]:
@@ -307,6 +309,15 @@ class Web:
                             raise BadRequest("invalid arguments")
                         web.app.bus.post(ev.ACTION, name=name, args=args)
                         return self._json({"ok": True})
+                    elif path == "/api/sleep" and method == "POST":
+                        sleep = getattr(web.app, "sleep", None)
+                        if sleep is None:
+                            return self._json({"error": "no sleep timer on this box"}, 404)
+                        try:
+                            sleep.set_minutes(self._body().get("minutes"))
+                        except ValueError as exc:
+                            raise BadRequest(str(exc)) from None
+                        return self._json(sleep.status())
                     elif path.startswith("/api/cards/"):
                         rest = path[len("/api/cards/"):]
                         if method == "POST" and rest.endswith("/play"):

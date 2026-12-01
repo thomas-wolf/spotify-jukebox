@@ -169,6 +169,23 @@ class Renderer:
     def blank(self) -> Image.Image:
         return Image.new("RGB", (self.lw, self.lh), (0, 0, 0))
 
+    def with_note(self, base: Image.Image, text: str) -> Image.Image:
+        """A copy of ``base`` with a short note on a dark band along the top of the visible area (the title of the
+        overlay layout sits at the bottom, so the two do not collide)."""
+        img = base.copy()
+        v, pad = self.vis, 6
+        draw = ImageDraw.Draw(img)
+        font = self.artist_font
+        lines = wrap(text, lambda t: draw.textlength(t, font=font), v.w - 2 * pad, 2)
+        step = self.s.artist_size + 3
+        band_h = min(v.h, len(lines) * step + 2 * pad)
+        img.paste(Image.new("RGB", (v.w, band_h), (0, 0, 0)), (v.x, v.y), Image.new("L", (v.w, band_h), 210))
+        y = v.y + pad
+        for line in lines:
+            draw.text((v.x + pad, y), line, font=font, fill=(255, 255, 255))
+            y += step
+        return img
+
     def ruler(self) -> Image.Image:
         """Measuring picture for the covered edges: a frame every 4 pixels from each edge of the panel, numbered
         (the number is the distance from the edge). The lowest number you can still read on a side is how many

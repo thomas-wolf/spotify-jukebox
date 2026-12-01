@@ -22,6 +22,7 @@ src/jukebox/
   importer.py     import of Phoniebox v2 cards
   web.py, _page.py  web interface (standard library, one HTML page)
   events.py       EventBus
+  sleeptimer.py   sleep timer (power off after idle time) and the ticker thread behind it
   hooks.py        event sounds and hooks.py
   boot.py         config.txt maintenance (overlays)
   players/        base (interface), router, spotify, local
