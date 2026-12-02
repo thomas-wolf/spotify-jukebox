@@ -286,6 +286,37 @@ the box at `/api/cover`, up to 5 MB. No picture, no cover: the space stays empty
 - Changing a request needs the content type `application/json`, so a foreign web page cannot change cards just
   by sending a form.
 
+### `[sleep]`
+
+Switches the box off when nothing has been played for a while (the same shutdown as the `shutdown` action, including
+the shutdown sound).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `minutes` | `0` | Minutes without playback before the box powers off, `0` to 1440. `0` = never. |
+| `display` | `true` | Show the idle time on the display (see below). Only while the timer is on. |
+
+- **What counts as idle:** nothing plays. Paused, stopped and a box that was just switched on and never started
+  anything are all idle. Playback started from the Spotify app counts as playing (the players are asked, not only
+  the box's own events). Pressing buttons or changing the volume does not count.
+- **The web page** has a "Sleep timer" section: it shows how long the box has been idle and how long is left, and
+  the number of minutes can be changed there (`0` switches the timer off). The value is saved in
+  `<data_dir>/sleep.json` and **wins over `minutes` in config.toml from then on**, so a synced `config.toml` does not
+  undo it. Delete that file to go back to the config value. After a change the box does not switch off for 60 s,
+  so setting a value below the current idle time does not power it off at once.
+- **Display:** after one minute of idle time a dark line at the top of the picture reads `Idle 5 min, off in 10 min`
+  and is refreshed when the minute changes; it goes away with the next track or when playback starts. It is drawn
+  over whatever the display shows (cover, idle picture or black). `display = false` turns it off.
+- The check runs every 5 s (the `tick` event). A shutdown is logged: `sleep timer: nothing played for N min`.
+- The state is in `/api/state` as `sleep` (`minutes`, `idle_seconds`, `remaining_seconds`, the last two `null` while
+  something plays or the timer is off), and `POST /api/sleep` with `{"minutes": N}` changes it (JSON only, like
+  every change; no authentication, see `[web]`).
+
+```toml
+[sleep]
+minutes = 30
+```
+
 ### `[sounds]`
 
 | Key | Default | Meaning |

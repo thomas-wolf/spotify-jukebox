@@ -14,6 +14,7 @@ log = logging.getLogger(__name__)
 class Display(Protocol):
     def show_track(self, title: str, artist: str = "", cover_url: str | None = None) -> None: ...
     def show_idle(self) -> None: ...
+    def show_note(self, text: str) -> None: ...      # a short line over what is shown now (idle time)
     def clear(self) -> None: ...
     def close(self) -> None: ...
 
@@ -26,6 +27,9 @@ class NullDisplay:
         pass
 
     def show_idle(self) -> None:
+        pass
+
+    def show_note(self, text: str) -> None:
         pass
 
     def clear(self) -> None:
@@ -44,6 +48,7 @@ class ScreenDisplay:
         self.idle_picture = idle_picture            # path of the boot / idle picture, if any
         self.idle_on_pause = renderer.s.idle_on_pause
         self._idle_frame = None
+        self._base = None                           # the last picture without a note: the note is drawn on a copy
         if fetch is None:
             from .render import fetch_cover
             fetch = fetch_cover
@@ -65,6 +70,13 @@ class ScreenDisplay:
 
     def show_idle(self) -> None:
         self._put(("idle",))
+
+    def show_note(self, text: str) -> None:
+        """Put a line over the current picture. It never pushes out a track or idle picture that is still waiting."""
+        try:
+            self._q.put_nowait(("note", text))
+        except queue.Full:
+            pass
 
     def clear(self) -> None:
         self._put(("clear",))
@@ -104,13 +116,18 @@ class ScreenDisplay:
                 if item[0] == "close":
                     self._driver.close()
                     return
+                if item[0] == "note":
+                    base = self._base if self._base is not None else self._renderer.blank()
+                    self._driver.show(self._renderer.with_note(base, item[1]))
+                    continue
                 if item[0] == "clear":
-                    self._driver.show(self._renderer.blank())
+                    self._base = self._renderer.blank()
                 elif item[0] == "idle":
-                    self._driver.show(self._idle() if self.idle_picture else self._renderer.blank())
+                    self._base = self._idle() if self.idle_picture else self._renderer.blank()
                 else:
                     _, title, artist, url = item
-                    self._driver.show(self._renderer.render(self._cover(url), title, artist))
+                    self._base = self._renderer.render(self._cover(url), title, artist)
+                self._driver.show(self._base)
             except Exception:
                 log.exception("display update failed")
 
@@ -198,3 +215,28 @@ def bind_update_notice(display: Display, bus: EventBus, seconds: float = 8.0) ->
     bus.subscribe("updated", on_updated)
     bus.subscribe("track", lambda _e: shown.update(notice=False))
     bus.subscribe("playing", lambda _e: shown.update(notice=False))
+
+
+def bind_idle_note(display: Display, status, bus: EventBus, first_after: float = 60.0) -> None:
+    """While the sleep timer is on and nothing has played for a minute, show "Idle 5 min, off in 10 min" over whatever
+    the display shows, refreshed when the minute changes. ``status`` returns the dict of ``SleepTimer.status``."""
+    if not hasattr(display, "show_note"):
+        return
+    state = {"text": None, "down": False}
+
+    def on_tick(_event: Event) -> None:
+        if state["down"]:
+            return
+        s = status()
+        idle, remaining = s["idle_seconds"], s["remaining_seconds"]
+        if not s["minutes"] or idle is None or idle < first_after or remaining is None:
+            state["text"] = None                    # playing, timer off or not idle long enough: nothing to show
+            return
+        left = -(-int(remaining) // 60)             # round up, so "0 min" never shows while there is time left
+        text = f"Idle {int(idle // 60)} min, off in {left} min" if left else "Idle, switching off now"
+        if text != state["text"]:
+            state["text"] = text
+            display.show_note(text)
+
+    bus.subscribe("tick", on_tick)
+    bus.subscribe("shutdown", lambda _e: state.update(down=True))

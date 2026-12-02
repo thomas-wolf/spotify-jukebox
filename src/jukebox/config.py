@@ -31,6 +31,9 @@ DEFAULTS: dict[str, Any] = {
         "shutdown_wait": 8.0,    # seconds the box waits for the shutdown sound before it powers off
     },
     "display": {"enabled": False},
+    # Power the box off after this many minutes without playback (0 = never); the web page can change the
+    # minutes (saved in the data dir, wins over this value). "display": show the idle time on the display.
+    "sleep": {"minutes": 0, "display": True},
     # Cover art for local files (needs [display] enabled): picture in the folder, else search on Spotify
     "covers": {"spotify_search": True, "write_to_folder": True},
     "sync": {"enabled": False},
@@ -115,6 +118,11 @@ def load_config(path: str | Path | None = None) -> Config:
     for key in ("start_volume", "max_volume", "volume_step"):
         if not isinstance(audio[key], int) or not 0 <= audio[key] <= 100:
             raise ConfigError(f"[audio] {key} must be an integer 0..100")
+    sleep = cfg.section("sleep")
+    if isinstance(sleep["minutes"], bool) or not isinstance(sleep["minutes"], int) or not 0 <= sleep["minutes"] <= 1440:
+        raise ConfigError("[sleep] minutes must be an integer 0..1440 (0 = never switch off)")
+    if not isinstance(sleep["display"], bool):
+        raise ConfigError("[sleep] display must be true or false")
     if cfg.section("spotify")["backend"] not in ("go-librespot", "soloist"):
         raise ConfigError("[spotify] backend must be go-librespot or soloist")
     if cfg.section("cards")["same_card"] not in ("toggle", "ignore", "restart", "next"):

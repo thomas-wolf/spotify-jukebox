@@ -166,6 +166,16 @@ def cmd_run(args) -> int:
         from .display import bind_update_notice
         bind_update_notice(display, app.bus)
     app.display = display                    # hooks may show a short message (see boxes/pferdeanhaenger/hooks.py)
+    from .sleeptimer import SleepTimer, Ticker
+    sleep_cfg = cfg.section("sleep")
+    app.sleep = SleepTimer(app.players, app.bus, cfg.data_dir / "sleep.json", sleep_cfg["minutes"])  # read by the web page
+    app.sleep.bind(app.bus)
+    ticker = Ticker(app.bus)
+    ticker.start()
+    threads.append(ticker)
+    if display is not None and sleep_cfg["display"]:
+        from .display import bind_idle_note
+        bind_idle_note(display, app.sleep.status, app.bus)
     # Track information (title, cover) is reported whether or not the box has a display: the web page and Home
     # Assistant use it too.
     spotify_cfg = cfg.section("spotify")

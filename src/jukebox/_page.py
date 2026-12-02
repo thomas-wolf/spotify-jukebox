@@ -59,6 +59,15 @@ details[open]>summary{margin-bottom:.6rem}
   </details>
 </section>
 
+<section id="sleepbox" hidden>
+  <h2 style="margin-top:0">Sleep timer</h2>
+  <div id="idle" class="muted">&nbsp;</div>
+  <div class="row"><input id="sleep-min" type="number" min="0" max="1440" step="1" inputmode="numeric"
+    style="max-width:6rem;min-width:0;flex:none" aria-label="Minutes without playback before the box switches off">
+    <span>minutes without playback, then switch off (0 = never)</span>
+    <button id="sleep-save">Save</button><span id="sleepmsg" class="muted"></span></div>
+</section>
+
 <section>
   <div class="row"><button id="shutdown" class="danger">Shut down the jukebox</button><span id="sysmsg" class="muted"></span></div>
 </section>
@@ -79,6 +88,19 @@ $("shutdown").onclick = async () => {
   try { await post("/api/action", {name: "shutdown"}); $("sysmsg").textContent = "Shutting down. Wait a few seconds before you cut the power."; }
   catch (e) { $("sysmsg").textContent = e.message; }
 };
+$("sleep-save").onclick = async () => {
+  const v = $("sleep-min").value.trim();
+  if (!/^\d+$/.test(v)) { $("sleepmsg").textContent = "Whole number of minutes needed"; return; }
+  try { await post("/api/sleep", {minutes: +v}); $("sleepmsg").textContent = "Saved"; }
+  catch (e) { $("sleepmsg").textContent = e.message; }
+  setTimeout(() => $("sleepmsg").textContent = "", 3000);
+};
+const dur = sec => { sec = Math.floor(sec); const m = Math.floor(sec / 60); return m ? m + " min " + (sec % 60) + " s" : sec + " s"; };
+function idleText(sl) {
+  if (sl.idle_seconds === null) return "Something is playing.";
+  const t = "Idle for " + dur(sl.idle_seconds) + ".";
+  return sl.remaining_seconds === null ? t + " The sleep timer is off." : t + " Switches off in " + dur(sl.remaining_seconds) + ".";
+}
 let coverNow = "";
 $("cover").onload = () => $("cover").hidden = false;
 $("cover").onerror = () => $("cover").hidden = true;
@@ -159,6 +181,8 @@ async function poll() {
       if (coverNow) $("cover").src = coverNow; else { $("cover").hidden = true; $("cover").removeAttribute("src"); }
     }
     $("vol").max = s.max_volume; if (document.activeElement !== $("vol")) { $("vol").value = s.volume; $("volv").textContent = s.volume; }
+    const sl = s.sleep; $("sleepbox").hidden = !sl;
+    if (sl) { $("idle").textContent = idleText(sl); if (document.activeElement !== $("sleep-min")) $("sleep-min").value = sl.minutes; }
     if (!$("cardsbox").open) { $("count").textContent = `(${s.cards})`; if (total !== s.cards) total = null; }
     else if (total !== null && s.cards !== total) loadCards();   // changed elsewhere (sync, other browser)
     if (s.last_card && s.last_card_time !== lastSeen) {
