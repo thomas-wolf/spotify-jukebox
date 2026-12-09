@@ -208,3 +208,49 @@ def test_an_unchanged_status_is_not_logged(caplog):
     with caplog.at_level("INFO", logger="jukebox.players.soloist"):
         c.handle(STATE)
     assert caplog.records == []
+
+
+def restarted(status="paused", item=True):
+    """A client that lost its connection while playing, and the state a restarted Soloist reports."""
+    c = connected_client()
+    c.handle(STATE)
+    c.connection_lost()
+    c._ws.sent.clear()
+    return c, {**STATE, "status": status, **({} if item else {"item": None})}
+
+
+def test_a_restarted_soloist_is_resumed():
+    c, back = restarted()
+    c.handle(back)
+    assert [m["command"] for m in c._ws.sent] == ["play"]
+    c.handle(back)                                      # only once
+    assert len(c._ws.sent) == 1
+
+
+def test_nothing_is_resumed_when_it_was_not_playing_before():
+    c = connected_client()
+    c.handle({**STATE, "status": "paused"})
+    c.connection_lost()
+    c.handle({**STATE, "status": "paused"})
+    assert c._ws.sent == []
+
+
+def test_nothing_is_resumed_when_soloist_comes_back_playing_or_empty():
+    c, back = restarted(status="playing")
+    c.handle(back)
+    assert c._ws.sent == [] and c._resume_until == 0.0
+    c, back = restarted(item=False)
+    c.handle(back)
+    assert c._ws.sent == []
+
+
+def test_nothing_is_resumed_after_the_window_or_at_our_own_stop():
+    c, back = restarted()
+    c._resume_until = time.monotonic() - 1
+    c.handle(back)
+    assert c._ws.sent == []
+    c = connected_client()
+    c.handle(STATE)
+    c._halt.set()
+    c.connection_lost()
+    assert c._resume_until == 0.0
