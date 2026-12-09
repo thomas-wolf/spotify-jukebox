@@ -1,9 +1,18 @@
 #!/bin/sh
 # Downloads the current Soloist build from Spotify into /opt/soloist and restarts the service if it changed.
-# Spotify builds expire 90 days after they were made, so this runs weekly (soloist-update.timer).
+# Spotify builds expire 90 days after they were made, so this runs daily (soloist-update.timer), but not while music plays.
 # The binary may not be passed on, which is why it is downloaded here and not part of the image.
 # Needs root and a network connection.
 set -eu
+
+# Do not interrupt the music: installing a build restarts Soloist. While the jukebox reports playback, skip this
+# run; the timer comes back (soloist-update.timer). Without the web interface (or a reachable one) we go on.
+port="${JUKEBOX_WEB_PORT:-8080}"
+state=$(curl -fs --max-time 5 "http://127.0.0.1:${port}/api/state" 2>/dev/null || true)
+if printf '%s' "${state}" | grep -Eq '"active": *true'; then
+	echo "Music is playing, Soloist update postponed"
+	exit 0
+fi
 
 case "$(uname -m)" in
 	aarch64 | arm64) arch=arm64 ;;

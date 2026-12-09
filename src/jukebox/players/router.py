@@ -109,6 +109,10 @@ class PlayerRouter:
         active = self._current()
         return active is not None and active.is_playing()
 
+    def any_playing(self) -> bool:
+        """True if any backend plays. Unlike is_playing() it changes nothing (safe to call from other threads)."""
+        return any(backend.is_playing() for backend in set(self._backends.values()))
+
     def set_volume(self, volume: int) -> None:
         self._volume = max(0, min(100, volume))
         for backend in set(self._backends.values()):

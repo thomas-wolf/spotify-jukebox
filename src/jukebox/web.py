@@ -198,6 +198,7 @@ class Web:
         card = next((c for k, c in list(self.app.cards.items()) if last and k.lower() == last.lower()), None)
         s["last_card_known"] = card is not None
         s["last_card_name"] = card.name if card else ""
+        s["active"] = self.app.players.any_playing()   # live, also for playback started from the Spotify app
         sleep = getattr(self.app, "sleep", None)     # set by the run command; None in tests and CLI commands
         s["sleep"] = sleep.status() if sleep is not None else None
         return s
