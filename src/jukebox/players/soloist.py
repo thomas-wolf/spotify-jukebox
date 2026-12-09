@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 HEARTBEAT = 5.0           # seconds between state requests; Soloist's own events do not cover everything
 VOLUME_WINDOW = 15.0      # seconds after `play` during which the wanted volume is enforced
 PLAYING = ("playing", "buffering")
+UNSOLICITED_WINDOW = 10.0   # a stop within this many seconds after one of our commands is not "on its own"
 
 
 def parse_ws(text: str) -> tuple[str, int]:
@@ -78,6 +79,7 @@ class SoloistClient(threading.Thread):
         self._halt = threading.Event()
         self._last_fix = 0.0
         self._warned = False
+        self.last_command: tuple[str, float] | None = None   # (command, monotonic time) of the last one we sent
 
     # -- sending -----------------------------------------------------------------
     def send(self, command: str, **fields: Any) -> None:
@@ -90,6 +92,8 @@ class SoloistClient(threading.Thread):
         try:
             with self._write:
                 ws.send_text(message)
+            if command != "get_state":
+                self.last_command = (command, time.monotonic())
         except OSError as exc:
             raise PlayerError(f"Soloist connection lost: {exc}") from exc
 
@@ -109,6 +113,7 @@ class SoloistClient(threading.Thread):
             else:
                 log.warning("Soloist is not logged in; pair it once from the Spotify app")
         elif kind == "playback_state":
+            self._log_status_change(self.state, message)
             self.state = message
             self._enforce_volume(message)
             for listener in list(self.listeners):
@@ -120,6 +125,22 @@ class SoloistClient(threading.Thread):
             self._request_state()
         elif kind == "error":
             log.warning("Soloist: %s", message.get("message") or message)
+
+    def _log_status_change(self, old: dict[str, Any] | None, new: dict[str, Any]) -> None:
+        """Log every change of `status`. A stop that none of our commands caused (no pause/stop/play/skip in the
+        last few seconds) is logged as a warning: then the box did not pause, Soloist or the network did."""
+        before, after = (old or {}).get("status"), new.get("status")
+        if before == after:
+            return
+        last = self.last_command
+        ago = time.monotonic() - last[1] if last else None
+        pos = (new.get("position") or {}).get("position_ms")
+        detail = "status %s -> %s, position %s ms, last command: %s" % (
+            before, after, pos, f"{last[0]} {ago:.1f} s ago" if last and ago is not None else "none")
+        if before in PLAYING and after not in PLAYING and not (ago is not None and ago < UNSOLICITED_WINDOW):
+            log.warning("Soloist stopped playing on its own (%s)", detail)
+        else:
+            log.info("Soloist %s", detail)
 
     def _enforce_volume(self, state: dict[str, Any]) -> None:
         wanted, now = self.wanted_volume, time.monotonic()

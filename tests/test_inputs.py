@@ -271,3 +271,14 @@ def test_knob_deadband_and_no_event_at_boot():
     bus.drain(lambda e: None)
     sent = [e.data["args"]["value"] for e in seen]
     assert sent == [54, 0]       # first reading silent, +0.4 % ignored, then two real moves
+
+
+def test_actions_carry_the_pin_they_came_from():
+    seen = []
+    bus = EventBus()
+    bus.subscribe("*", seen.append)
+    cfg = {"button": [{"pin": 12, "action": "play_pause"}]}
+    gpio = GpioInputs(bus, cfg, backend_factory=FakeBackend)
+    gpio._buttons[12].emit("play_pause", {})
+    bus.drain(lambda e: None)
+    assert seen[0].data["source"] == "gpio 12"

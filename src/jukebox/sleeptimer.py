@@ -127,7 +127,7 @@ class SleepTimer:
             self._fired = True
             idle, minutes = self.clock() - (self._idle_since or 0.0), self._minutes
         log.warning("sleep timer: nothing played for %d min (limit %d min), shutting down", idle // 60, minutes)
-        self.bus.post(ev.ACTION, name="shutdown", args={})
+        self.bus.post(ev.ACTION, name="shutdown", args={}, source="sleep timer")
 
 
 class Ticker(threading.Thread):

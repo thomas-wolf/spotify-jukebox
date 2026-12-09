@@ -266,24 +266,27 @@ class GpioInputs(threading.Thread):
         pulls: dict[int, str] = {}
         led_pins: list[int] = []
 
-        def emit(name: str, args: dict[str, Any]) -> None:
-            self.bus.post("action", name=name, args=args)
+        def emitter(source: str) -> Emit:
+            # `source` shows in the log which input fired the action (a glitching wire looks like a button press)
+            def emit(name: str, args: dict[str, Any]) -> None:
+                self.bus.post("action", name=name, args=args, source=source)
+            return emit
 
         chord_pins = {p for c in gpio_cfg.get("chord", []) for p in c["pins"]}
         for c in gpio_cfg.get("button", []):
             pulls[c["pin"]] = c.get("pull", "up")
             self._buttons[c["pin"]] = Button(
-                emit, pull=c.get("pull", "up"), action=c.get("action"), args=c.get("args"),
+                emitter(f"gpio {c['pin']}"), pull=c.get("pull", "up"), action=c.get("action"), args=c.get("args"),
                 hold_action=c.get("hold_action"), hold_time=c.get("hold_time", 1.0),
                 repeat=c.get("repeat", False), defer=c["pin"] in chord_pins)
         for c in gpio_cfg.get("chord", []):
             missing = [p for p in c["pins"] if p not in self._buttons]
             if missing or len(c["pins"]) < 2:
                 raise ValueError(f"[[gpio.chord]] needs at least two pins that are defined as [[gpio.button]]: {c['pins']}")
-            self._chords.append(Chord(emit, [self._buttons[p] for p in c["pins"]], action=c["action"],
+            self._chords.append(Chord(emitter("gpio chord " + "+".join(map(str, c["pins"]))), [self._buttons[p] for p in c["pins"]], action=c["action"],
                                       args=c.get("args"), hold_time=c.get("hold_time", 2.0)))
         for c in gpio_cfg.get("rotary", []):
-            enc = RotaryEncoder(emit, cw=c["cw"], ccw=c["ccw"],
+            enc = RotaryEncoder(emitter(f"gpio encoder {c['pin_a']}/{c['pin_b']}"), cw=c["cw"], ccw=c["ccw"],
                                 cw_args=c.get("cw_args"), ccw_args=c.get("ccw_args"))
             for key, which in (("pin_a", "a"), ("pin_b", "b")):
                 pulls[c[key]] = c.get("pull", "up")

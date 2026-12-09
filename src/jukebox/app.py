@@ -68,7 +68,12 @@ class App:
         if event.name == ev.CARD:
             self.on_card(str(event.data["id"]), str(event.data.get("source", "")))
         elif event.name == ev.ACTION:
-            self.do_action(event.data["name"], **event.data.get("args", {}))
+            name = event.data["name"]
+            # Every action is logged with its source: an unwanted pause is either a spurious input (wiring) or not
+            # ours at all (network, Soloist). Volume changes are frequent (encoder), so they stay at debug level.
+            log.log(logging.DEBUG if name.startswith("volume_") else logging.INFO, "action %s from %s",
+                    name, event.data.get("source") or "?")
+            self.do_action(name, **event.data.get("args", {}))
 
     # -- cards ---------------------------------------------------------------
     def set_card(self, card: Card) -> None:

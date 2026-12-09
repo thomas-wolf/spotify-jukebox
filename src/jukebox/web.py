@@ -307,7 +307,7 @@ class Web:
                         args = data.get("args") or {}
                         if not isinstance(args, dict):
                             raise BadRequest("invalid arguments")
-                        web.app.bus.post(ev.ACTION, name=name, args=args)
+                        web.app.bus.post(ev.ACTION, name=name, args=args, source="web")
                         return self._json({"ok": True})
                     elif path == "/api/sleep" and method == "POST":
                         sleep = getattr(web.app, "sleep", None)

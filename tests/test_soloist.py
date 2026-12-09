@@ -170,3 +170,41 @@ def test_has_session_needs_a_loaded_item():
     assert not p.has_session()                       # a state without an item: nothing to resume
     c.state = {"status": "paused", "item": {"uri": "spotify:track:1"}}
     assert p.has_session()
+
+
+def test_a_stop_without_a_command_is_logged_as_a_warning(caplog):
+    c = connected_client()
+    with caplog.at_level("INFO", logger="jukebox.players.soloist"):
+        c.handle(STATE)
+        c.handle({**STATE, "status": "paused"})
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1 and "on its own" in warnings[0].getMessage()
+    assert "playing -> paused" in warnings[0].getMessage() and "last command: none" in warnings[0].getMessage()
+
+
+def test_a_stop_after_our_pause_is_only_info(caplog):
+    c = connected_client()
+    c.handle(STATE)
+    SoloistPlayer(c).pause()
+    with caplog.at_level("INFO", logger="jukebox.players.soloist"):
+        c.handle({**STATE, "status": "paused"})
+    assert [r.levelname for r in caplog.records] == ["INFO"]
+    assert "last command: pause" in caplog.records[0].getMessage()
+
+
+def test_a_stop_long_after_our_last_command_is_a_warning(caplog):
+    c = connected_client()
+    c.handle(STATE)
+    SoloistPlayer(c).resume()
+    c.last_command = ("play", time.monotonic() - 60)
+    with caplog.at_level("INFO", logger="jukebox.players.soloist"):
+        c.handle({**STATE, "status": "paused"})
+    assert [r.levelname for r in caplog.records] == ["WARNING"]
+
+
+def test_an_unchanged_status_is_not_logged(caplog):
+    c = connected_client()
+    c.handle(STATE)
+    with caplog.at_level("INFO", logger="jukebox.players.soloist"):
+        c.handle(STATE)
+    assert caplog.records == []
