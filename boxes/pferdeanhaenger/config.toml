@@ -154,8 +154,11 @@ folder = "~/.config/jukebox/pferd"   # synced from Dropbox: Jukebox2.0/boxes/pfe
 # ref = "develop"            # branch or commit; looked up on GitHub first, the box installs and shows that commit hash
 # repo = "thomas-wolf/spotify-jukebox"   # GitHub repository for that lookup
 # The service user needs permission (once, as root on the box; the image has it from now on):
-#   echo 'jukebox ALL=(root) NOPASSWD: /usr/local/sbin/jukebox-deploy' > /etc/sudoers.d/jukebox-deploy
+#   printf '%s\n' 'jukebox ALL=(root) NOPASSWD: /usr/local/sbin/jukebox-deploy' \
+#     'jukebox ALL=(root) NOPASSWD: /usr/local/sbin/jukebox-soloist-update' > /etc/sudoers.d/jukebox-deploy
 #   chmod 440 /etc/sudoers.d/jukebox-deploy
+# The chord also runs `jukebox-soloist-update --force` first (a new Soloist build, also while music plays).
+# soloist_command = []       # empty: do not touch Soloist
 # Output of the last run: /var/lib/jukebox/deploy.log
 
 [hooks]

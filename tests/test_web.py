@@ -307,3 +307,13 @@ def test_shutdown_action_goes_through_the_bus(web):
     assert jcall(w, "POST", "/api/action", {"name": "shutdown"})[0] == 200
     bus.drain(lambda e: None)                       # not app.handle: that would run the real command
     assert [(e.name, e.data["name"]) for e in seen] == [(ev.ACTION, "shutdown")]
+
+
+def test_state_reports_live_playback_for_the_soloist_updater():
+    class Backend:
+        name = "x"
+        def __init__(self, playing): self.playing = playing
+        def is_playing(self): return self.playing
+    for playing in (False, True):
+        router = PlayerRouter({"spotify": Backend(playing)})
+        assert router.any_playing() is playing

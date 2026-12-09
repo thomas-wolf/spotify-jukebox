@@ -195,9 +195,12 @@ backend = "soloist"
 it only listens on `127.0.0.1`. The API key is a command line argument of Soloist and therefore visible in `ps`
 to every local user; that is acceptable on a box without other users, not on a shared computer.
 
-`soloist-update.timer` fetches the current build once a week, so the 90 days never run out as long as the box is
-online now and then. `sudo journalctl -u soloist-update` shows what it did; `sudo systemctl start soloist-update`
-runs it right away.
+`soloist-update.timer` checks for a current build 10 minutes after boot and then daily, so the 90 days never run
+out as long as the box is online now and then. Installing a build restarts Soloist, so the updater skips its run while
+the jukebox reports playback (`active` in `/api/state`, port from `JUKEBOX_WEB_PORT`, default 8080), unless the
+installed build is 80 days old or older (`SOLOIST_FORCE_AGE_DAYS`) or `--force` is given. A restarted Soloist comes
+back paused; the jukebox then resumes it by itself. `sudo journalctl -u soloist-update` shows what it did; `sudo
+systemctl start soloist-update` runs it right away (`sudo jukebox-soloist-update --force` even while music plays).
 
 ## 6. Check the Spotify connection
 

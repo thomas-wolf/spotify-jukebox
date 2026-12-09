@@ -1,9 +1,9 @@
 [Unit]
-Description=Weekly check for a new Soloist build (builds expire after 90 days)
+Description=Daily check for a new Soloist build (builds expire after 90 days); skipped while music plays
 
 [Timer]
 OnBootSec=10min
-OnUnitActiveSec=7d
+OnUnitActiveSec=1d
 Persistent=true
 
 [Install]

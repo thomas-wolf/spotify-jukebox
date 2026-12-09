@@ -2,8 +2,9 @@
 button (pin 3, GPIO 2) plays the engine sound motor.mp3. In both cases the music pauses and goes on afterwards,
 if it was playing.
 
-The chord blue + yellow + green (next, pause, previous) held together for 2 s runs `sudo jukebox-deploy` (action
-`deploy`, see [deploy] in config.toml and the sudoers line in the comment there).
+The chord blue + yellow + green (next, pause, previous) held together for 2 s first runs `sudo
+jukebox-soloist-update --force` (a new Soloist build even while music plays), then `sudo jukebox-deploy` (action
+`deploy`, see [deploy] in config.toml and the sudoers lines in the comment there).
 
 Copy next to config.toml as hooks.py. Put mp3/ogg/wav files in the folder from [pferdesound]. motor.mp3 comes
 from the configuration folder (~/.config/jukebox/, synced from Dropbox boxes/pferdeanhaenger/) or from [motor] file.
@@ -15,6 +16,7 @@ import threading
 from pathlib import Path
 
 log = logging.getLogger(__name__)
+SOLOIST_UPDATE = ["sudo", "-n", "/usr/local/sbin/jukebox-soloist-update", "--force"]
 EXT = {".mp3", ".ogg", ".wav", ".flac", ".m4a"}
 
 
@@ -105,6 +107,15 @@ def setup(app):
                 display.show_track(f"Update {installed_build() or '?'} \u2192 {target[:7]}", "", None)
             try:
                 out = open(log_path, "ab")
+                # Soloist first, while this service still runs: a restarted Soloist comes back paused and the client
+                # resumes it. The deploy restarts the jukebox at its end, which would forget that.
+                soloist_command = deploy_cfg.get("soloist_command", SOLOIST_UPDATE)
+                if soloist_command:
+                    try:
+                        subprocess.Popen([*soloist_command], stdin=subprocess.DEVNULL, stdout=out,
+                                         stderr=subprocess.STDOUT).wait(timeout=300)
+                    except (OSError, subprocess.TimeoutExpired):
+                        log.exception("deploy: the Soloist update did not run, going on with the jukebox")
                 # own session: the script finishes with `systemctl restart jukebox`, which ends this process
                 deploy_state["proc"] = subprocess.Popen([*command, target], stdin=subprocess.DEVNULL, stdout=out,
                                                         stderr=subprocess.STDOUT, start_new_session=True)

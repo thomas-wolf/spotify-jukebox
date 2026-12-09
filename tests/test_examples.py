@@ -226,7 +226,7 @@ def test_pferdesound_pauses_and_resumes_the_music(tmp_path):
         assert done == expected
 
 
-def _deploy_rig(tmp_path, monkeypatch, sha, command=None):
+def _deploy_rig(tmp_path, monkeypatch, sha, command=None, soloist_command=()):
     """Pferdeanhaenger hooks with a fake display and a fake `jukebox-deploy`; returns (app, display_calls, started)."""
     import importlib.util
     from types import SimpleNamespace
@@ -246,9 +246,14 @@ def _deploy_rig(tmp_path, monkeypatch, sha, command=None):
         def poll(self):
             return 0
 
+        def wait(self, timeout=None):
+            return 0
+
     monkeypatch.setattr(mod.subprocess, "Popen", FakePopen)
     display = SimpleNamespace(show_track=lambda title, artist, cover: shown.append(title))
     sections = {"deploy": {"command": command or ["jd"]}}
+    if soloist_command is not None:                   # None: leave it out, the hook then uses its default
+        sections["deploy"]["soloist_command"] = soloist_command
     app = SimpleNamespace(actions={}, display=display, players=SimpleNamespace(is_playing=lambda: False),
                           cfg=SimpleNamespace(path=tmp_path / "config.toml", section=lambda n: sections.get(n, {})))
     mod.setup(app)
@@ -269,6 +274,7 @@ def test_deploy_installs_and_shows_the_commit_hash(tmp_path, monkeypatch):
     app.actions["deploy"]()
     _wait(lambda: started)
     assert started == [["jd", sha]]                   # exactly the commit that is shown, not the moving branch
+    assert shown == ["Update aaa1111 → 9556c89"]
     assert shown == ["Update aaa1111 → 9556c89"]
 
 
@@ -291,3 +297,27 @@ def test_deploy_pressed_twice_quickly_starts_only_one_run(tmp_path, monkeypatch)
     gate.set()
     _wait(lambda: started)
     assert len(started) == 1
+
+
+def test_deploy_chord_updates_soloist_first_and_forced(tmp_path, monkeypatch):
+    app, shown, started = _deploy_rig(tmp_path, monkeypatch, "a" * 40, soloist_command=None)   # None: the default
+    app.actions["deploy"]()
+    _wait(lambda: len(started) == 2)
+    assert started[0] == ["sudo", "-n", "/usr/local/sbin/jukebox-soloist-update", "--force"]
+    assert started[1] == ["jd", "a" * 40]             # then the jukebox itself, which restarts at its end
+    assert shown == ["Update aaa1111 → aaaaaaa"]
+
+
+def test_deploy_goes_on_when_the_soloist_update_cannot_start(tmp_path, monkeypatch):
+    app, shown, started = _deploy_rig(tmp_path, monkeypatch, "a" * 40, soloist_command=["su"])
+    real = app.actions["deploy"].__globals__["subprocess"].Popen
+
+    def picky(cmd, **kw):
+        if cmd == ["su"]:
+            raise OSError("no sudo")
+        return real(cmd, **kw)
+
+    monkeypatch.setattr(app.actions["deploy"].__globals__["subprocess"], "Popen", picky)
+    app.actions["deploy"]()
+    _wait(lambda: started)
+    assert started == [["jd", "a" * 40]]

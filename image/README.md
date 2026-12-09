@@ -80,7 +80,7 @@ Secrets and local choices go into `image/config.local` (not in git), e.g. `FIRST
    ```
    The API key belongs to the Spotify account the box plays with ([INSTALL.md](../docs/INSTALL.md)). Pairing
    needs the Spotify app of that account in the same network. Check with `journalctl -u soloist -f` and
-   `jukebox spotify-check`. The weekly `soloist-update.timer` keeps the 90-day build fresh.
+   `jukebox spotify-check`. The daily `soloist-update.timer` (skipped while music plays) keeps the 90-day build fresh.
 5. Cards: `cards.toml` is not part of the image. Import (`jukebox import-v2`) or sync it, see
    [MIGRATION.md](../docs/MIGRATION.md) and [SYNC.md](../docs/SYNC.md).
 
