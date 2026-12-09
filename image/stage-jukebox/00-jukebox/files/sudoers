@@ -1,4 +1,5 @@
 # Lets the jukebox service power the box off (shutdown cards and buttons)
 jukebox ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
-# Lets a button chord (boxes/pferdeanhaenger: [[gpio.chord]] + [deploy]) install the newest build
+# Lets a button chord (boxes/pferdeanhaenger: [[gpio.chord]] + [deploy]) install the newest build and Soloist
 jukebox ALL=(root) NOPASSWD: /usr/local/sbin/jukebox-deploy
+jukebox ALL=(root) NOPASSWD: /usr/local/sbin/jukebox-soloist-update

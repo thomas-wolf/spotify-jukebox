@@ -5,13 +5,32 @@
 # Needs root and a network connection.
 set -eu
 
-# Do not interrupt the music: installing a build restarts Soloist. While the jukebox reports playback, skip this
-# run; the timer comes back (soloist-update.timer). Without the web interface (or a reachable one) we go on.
-port="${JUKEBOX_WEB_PORT:-8080}"
-state=$(curl -fs --max-time 5 "http://127.0.0.1:${port}/api/state" 2>/dev/null || true)
-if printf '%s' "${state}" | grep -Eq '"active": *true'; then
-	echo "Music is playing, Soloist update postponed"
-	exit 0
+# Usage: jukebox-soloist-update [--force]
+# Installing a build restarts Soloist and so interrupts the music. The run is skipped while the jukebox reports
+# playback (the timer comes back daily), unless
+#   - --force is given (the button chord of a box asks for it), or
+#   - the installed build is SOLOIST_FORCE_AGE_DAYS (default 80) old or older: builds expire after 90 days.
+# Without a reachable web interface of the jukebox we cannot tell, and the update goes on.
+dest="${SOLOIST_DIR:-/opt/soloist}"
+force=no
+[ "${1:-}" = "--force" ] && force=yes
+built=""
+if [ -x "${dest}/soloist" ]; then
+	built=$("${dest}/soloist" -V 2>/dev/null | head -n 1 | grep -oE '\([0-9]{8}\)' | tr -d '()' || true)
+fi
+if [ -n "${built}" ]; then
+	then_s=$(date -d "${built}" +%s 2>/dev/null || true)
+	if [ -n "${then_s}" ] && [ $(( ($(date +%s) - then_s) / 86400 )) -ge "${SOLOIST_FORCE_AGE_DAYS:-80}" ]; then
+		force=yes
+	fi
+fi
+if [ "${force}" = no ]; then
+	port="${JUKEBOX_WEB_PORT:-8080}"
+	state=$(curl -fs --max-time 5 "http://127.0.0.1:${port}/api/state" 2>/dev/null || true)
+	if printf '%s' "${state}" | grep -Eq '"active": *true'; then
+		echo "Music is playing, Soloist update postponed"
+		exit 0
+	fi
 fi
 
 case "$(uname -m)" in
@@ -21,7 +40,6 @@ case "$(uname -m)" in
 	*) echo "no Soloist build for $(uname -m)" >&2; exit 1 ;;
 esac
 url="https://soloist-builds.spotifycdn.com/soloist_release_${arch}.tar.gz"
-dest=/opt/soloist
 
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp}"' EXIT
