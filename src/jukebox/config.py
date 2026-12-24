@@ -41,7 +41,7 @@ DEFAULTS: dict[str, Any] = {
     # Status to Home Assistant over MQTT (needs the "mqtt" extra: paho-mqtt)
     "mqtt": {"enabled": False, "host": "127.0.0.1", "port": 1883, "username": "", "password": "",
              "discovery_prefix": "homeassistant", "topic_prefix": "jukebox", "interval": 60.0},
-    "system": {"shutdown_command": ["systemctl", "poweroff"]},
+    "system": {"shutdown_command": ["systemctl", "poweroff"], "reboot_command": ["systemctl", "reboot"]},
 }
 
 

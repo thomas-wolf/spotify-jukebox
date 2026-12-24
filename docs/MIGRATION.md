@@ -144,7 +144,7 @@ args = { value = 50 }
 
 **Not available yet** (these cards are reported as unknown): random playback (`CMDSHUFFLE`,
 `CMDRANDCARD`, `CMDRANDFOLD`, `CMDRANDTRACK`), restarting the playlist (`CMDREWIND`), maximum-volume cards
-(`CMDMAXVOL...`), stop/shutdown timers (`STOPAFTER...`, `SHUTDOWNAFTER...`), reboot, switching WLAN,
+(`CMDMAXVOL...`), stop/shutdown timers (`STOPAFTER...`, `SHUTDOWNAFTER...`), switching WLAN,
 Bluetooth and the audio interface, recording, synchronisation.
 
 ## GPIO settings

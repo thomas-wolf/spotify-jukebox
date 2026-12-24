@@ -236,11 +236,11 @@ To try things out you can start the box in the foreground first (Ctrl-C ends it)
 /opt/jukebox/venv/bin/jukebox -v run
 ```
 
-**Shutting down by card or button:** A service often may not run `systemctl poweroff` as is. Allow it
-specifically for the user:
+**Shutting down or restarting by card, button or web page:** A service often may not run `systemctl poweroff` and
+`systemctl reboot` as is. Allow them specifically for the user:
 
 ```
-echo "$USER ALL=NOPASSWD: /usr/bin/systemctl poweroff" | sudo tee /etc/sudoers.d/jukebox
+echo "$USER ALL=NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot" | sudo tee /etc/sudoers.d/jukebox
 sudo chmod 440 /etc/sudoers.d/jukebox
 ```
 
@@ -249,6 +249,7 @@ and set in `config.toml`:
 ```toml
 [system]
 shutdown_command = ["sudo", "systemctl", "poweroff"]
+reboot_command = ["sudo", "systemctl", "reboot"]
 ```
 
 ## 8. Add cards

@@ -130,10 +130,10 @@ of login problems of the librespot projects, not to this jukebox. What helps:
 - The volume does not jump to the potentiometer position after startup. That is intentional; only a move
   counts.
 
-## Shutdown does not work
+## Shutdown or restart does not work
 
-The service often is not allowed to run `systemctl poweroff`. Create the sudo rule and change
-`shutdown_command` (see [INSTALL.md](INSTALL.md) step 7).
+The log and the web page show `... failed (exit code 1)`. The service often is not allowed to run `systemctl poweroff`
+or `systemctl reboot`. Create the sudo rule and change `shutdown_command` / `reboot_command` (see [INSTALL.md](INSTALL.md) step 7).
 
 ## Cloud sync
 

@@ -177,3 +177,4 @@ i2c = false                   # true when an ADS1115 is attached
 [system]
 # needs /etc/sudoers.d/jukebox, see docs/INSTALL.md
 shutdown_command = ["sudo", "systemctl", "poweroff"]
+reboot_command = ["sudo", "systemctl", "reboot"]
