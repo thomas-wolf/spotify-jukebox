@@ -265,8 +265,9 @@ and volume), the ID of the last card
 that was presented, a form to assign a card (Spotify link, local folder or action) and, at the bottom, the list
 of all cards with search, edit, delete and a test button. The list is closed at first and is fetched when it is
 opened, and the folder and action lists when the form needs them, so the page opens fast on a poor Wi-Fi.
-A button at the very bottom shuts the box down (the `shutdown` action, i.e. `[system] shutdown_command`) after a
-confirmation; the box then has to be switched on again by hand.
+Two buttons at the very bottom restart the box (the `reboot` action, i.e. `[system] reboot_command`) or shut it down
+(`shutdown`, `shutdown_command`), each after a confirmation. After a shutdown the box has to be switched on again by
+hand. A restart also restarts Soloist.
 
 The cover is the picture of the current track. A Spotify cover is loaded by the browser from Spotify (so the
 phone needs internet access); the picture of a local folder (`cover.jpg` and so on, see `[display]`) is sent by
@@ -342,6 +343,7 @@ otherwise nothing happens.
 | Key | Default | Meaning |
 |---|---|---|
 | `shutdown_command` | `["systemctl", "poweroff"]` | Command of the `shutdown` action. See [INSTALL.md](INSTALL.md) for the sudo variant. |
+| `reboot_command` | `["systemctl", "reboot"]` | Command of the `reboot` action, same sudo note |
 
 ### `[hooks]`
 
@@ -422,6 +424,7 @@ When switching between Spotify, local playback and streams, the other player is 
 | `volume_set` | `value` | Set the volume (limited to `max_volume`) |
 | `mute` | | Mute, and back to the previous volume |
 | `shutdown` | | Shut the box down (`[system] shutdown_command`) |
+| `reboot` | | Restart the box (`[system] reboot_command`), with the shutdown event and sound |
 
 Unknown actions and wrong arguments are reported in the log and do not disturb operation. Player errors
 (for example go-librespot unreachable) are logged as well and raise the `error` event.

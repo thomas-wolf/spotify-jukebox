@@ -69,7 +69,7 @@ details[open]>summary{margin-bottom:.6rem}
 </section>
 
 <section>
-  <div class="row"><button id="shutdown" class="danger">Shut down the jukebox</button><span id="sysmsg" class="muted"></span></div>
+  <div class="row"><button id="reboot">Restart the jukebox</button><button id="shutdown" class="danger">Shut down the jukebox</button><span id="sysmsg" class="muted"></span></div>
 </section>
 
 <script>
@@ -87,6 +87,12 @@ $("shutdown").onclick = async () => {
   if (!confirm("Shut the jukebox down? It has to be switched on again by hand.")) return;
   try { await post("/api/action", {name: "shutdown"}); $("sysmsg").textContent = "Shutting down. Wait a few seconds before you cut the power."; }
   catch (e) { $("sysmsg").textContent = e.message; }
+};
+$("reboot").onclick = async () => {
+  if (!confirm("Restart the jukebox? The music stops and the box is back in a minute or two.")) return;
+  try { await post("/api/action", {name: "reboot"}); $("sysmsg").textContent = "Restarting. This page reconnects by itself."; }
+  catch (e) { $("sysmsg").textContent = e.message; }
+  setTimeout(() => $("sysmsg").textContent = "", 90000);
 };
 $("sleep-save").onclick = async () => {
   const v = $("sleep-min").value.trim();

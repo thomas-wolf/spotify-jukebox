@@ -77,10 +77,23 @@ def test_shutdown_override_written_unless_box_sets_it(fb, paths):
         assert '"sudo", "systemctl", "poweroff"' in local.read_text()
 
 
+def test_power_commands_of_the_image_have_a_sudoers_rule(fb, paths):
+    d = paths.boot / "jukebox"
+    d.mkdir()
+    (d / "config.toml").write_text('[box]\nname = "x"\n')
+    request(paths, 'box = "anything-new"\n')
+    fb.provision(paths, reboot=False)
+    local = (paths.conf / "config.local.toml").read_text()
+    rules = (SLIM / "image/stage-jukebox/00-jukebox/files/sudoers").read_text()
+    for verb in ("poweroff", "reboot"):
+        assert f'"sudo", "systemctl", "{verb}"' in local
+        assert f"NOPASSWD: /usr/bin/systemctl {verb}\n" in rules
+
+
 def test_boot_partition_folder_wins_and_is_copied(fb, paths):
     d = paths.boot / "jukebox"
     d.mkdir()
-    (d / "config.toml").write_text('[box]\nname = "x"\n[system]\nshutdown_command = ["true"]\n')
+    (d / "config.toml").write_text('[box]\nname = "x"\n[system]\nshutdown_command = ["true"]\nreboot_command = ["true"]\n')
     (d / "hooks.py").write_text("# hooks\n")
     request(paths, 'box = "anything-new"\n')
     fb.provision(paths, reboot=False)

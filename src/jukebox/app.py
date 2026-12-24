@@ -16,6 +16,7 @@ from .players import PlayerError, PlayerRouter
 log = logging.getLogger(__name__)
 
 SEEK_STEP = 15  # seconds, like the v2 seek cards
+POWER_WAIT = 5.0    # seconds to wait for the exit code of the poweroff / reboot command
 
 
 class App:
@@ -54,6 +55,7 @@ class App:
             "volume_set": self.set_volume,
             "mute": self.toggle_mute,
             "shutdown": self.shutdown,
+            "reboot": self.reboot,
         }
 
     # -- start -------------------------------------------------------------
@@ -174,6 +176,13 @@ class App:
             self.set_volume(previous)
 
     def shutdown(self) -> None:
+        self._power("shutdown_command")
+
+    def reboot(self) -> None:
+        """Restart the whole box, Soloist included. Same goodbye as a shutdown (event, sound, dark display)."""
+        self._power("reboot_command")
+
+    def _power(self, setting: str) -> None:
         # Not bus.post(): the queued event would only be handled after the poweroff command is out, and the
         # shutdown sound (and the display) would never get their turn.
         try:
@@ -182,7 +191,17 @@ class App:
             pass
         self.bus.dispatch(Event(ev.SHUTDOWN))
         self._wait_for_sounds()
-        self._run(list(self.cfg.section("system")["shutdown_command"]))
+        command = list(self.cfg.section("system")[setting])
+        try:
+            proc = self._run(command)
+            code = proc.wait(timeout=POWER_WAIT) if proc is not None else 0
+        except subprocess.TimeoutExpired:
+            return      # still busy: the box is going down
+        except OSError as exc:
+            self._error(exc)
+            return
+        if code > 0:    # (negative: killed by a signal while going down) typically a missing sudoers rule: say so, otherwise the button just seems dead
+            self._error(PlayerError(f"{' '.join(command)} failed (exit code {code}), see docs/TROUBLESHOOTING.md"))
 
     def _wait_for_sounds(self) -> None:
         """Let the shutdown sound finish, but never longer than [sounds] shutdown_wait seconds."""

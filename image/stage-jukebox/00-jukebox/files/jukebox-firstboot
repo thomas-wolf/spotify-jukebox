@@ -30,7 +30,8 @@ NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")  # also a valid ho
 KNOWN_KEYS = {"box", "hostname", "wifi_ssid", "wifi_password", "wifi_country"}
 COUNTRY_RE = re.compile(r"^[A-Z]{2}$")
 HEX64_RE = re.compile(r"^[0-9a-fA-F]{64}$")
-SHUTDOWN = ["sudo", "systemctl", "poweroff"]  # matches the sudoers rule of the image
+SHUTDOWN = ["sudo", "systemctl", "poweroff"]  # these two match the sudoers rules of the image
+REBOOT = ["sudo", "systemctl", "reboot"]
 
 
 class FirstBootError(Exception):
@@ -159,17 +160,19 @@ def install_box_config(paths: Paths, box: str) -> Path:
 
 
 def write_shutdown_override(paths: Paths, config: Path) -> None:
-    """The service may not call `systemctl poweroff` directly; use the sudoers rule unless the box says otherwise."""
+    """The service may not call `systemctl poweroff` or `reboot` directly; use the sudoers rules unless the box says otherwise."""
     try:
         with open(config, "rb") as fh:
             box_cfg = tomllib.load(fh)
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise FirstBootError(f"{config}: {exc}") from exc
     local = config.with_name("config.local.toml")
-    if "shutdown_command" in box_cfg.get("system", {}) or local.exists():
+    system = box_cfg.get("system", {})
+    lines = [f"{key} = [" + ", ".join(f'"{x}"' for x in cmd) + "]\n"
+             for key, cmd in (("shutdown_command", SHUTDOWN), ("reboot_command", REBOOT)) if key not in system]
+    if not lines or local.exists():
         return
-    items = ", ".join(f'"{x}"' for x in SHUTDOWN)
-    local.write_text(f"# written by jukebox-firstboot\n[system]\nshutdown_command = [{items}]\n")
+    local.write_text("# written by jukebox-firstboot\n[system]\n" + "".join(lines))
     chown_to_user(local, paths.user)
 
 

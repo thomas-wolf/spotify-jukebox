@@ -120,6 +120,25 @@ def test_shutdown_runs_command(env):
     assert ev.SHUTDOWN in names(seen)
 
 
+def test_reboot_runs_its_own_command_after_the_shutdown_event(env):
+    _, feed, _, _, seen, _, ran = env
+    feed(ev.ACTION, name="reboot")
+    assert ran == [["systemctl", "reboot"]]
+    assert ev.SHUTDOWN in names(seen) and ev.ERROR not in names(seen)
+
+
+def test_refused_power_command_is_reported(env):
+    app, feed, _, _, seen, *_ = env
+
+    class Refused:
+        def wait(self, timeout=None):
+            return 1
+
+    app._run = lambda cmd: Refused()
+    feed(ev.ACTION, name="reboot")
+    assert ev.ERROR in names(seen)
+
+
 def test_card_lookup_ignores_case(env):
     _, feed, spotify, *_ = env
     feed(ev.CARD, id="a")                      # configured as "A"

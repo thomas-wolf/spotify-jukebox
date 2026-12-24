@@ -18,7 +18,7 @@ The jukebox reports what happens as events. Hooks and sounds listen to them.
 | `stopped` | Playback stopped | |
 | `volume` | Volume changed | `value` (0 to `max_volume`) |
 | `track` | Track info (for the display) | `title`, `artist`, `cover_url`. **Not sent yet**, see below |
-| `shutdown` | The box is shutting down | |
+| `shutdown` | The box is shutting down or restarting | |
 | `error` | A player reports an error | `message` |
 
 `*` subscribes to all events. Always read data that may be missing with `event.data.get("name")`.

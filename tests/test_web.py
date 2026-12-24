@@ -309,6 +309,16 @@ def test_shutdown_action_goes_through_the_bus(web):
     assert [(e.name, e.data["name"]) for e in seen] == [(ev.ACTION, "shutdown")]
 
 
+def test_reboot_button_posts_the_reboot_action(web):
+    w, app, bus, _ = web
+    assert 'id="reboot"' in call(w, "GET", "/")[1].decode()
+    seen = []
+    bus.subscribe("*", seen.append)
+    assert jcall(w, "POST", "/api/action", {"name": "reboot"})[0] == 200
+    bus.drain(lambda e: None)
+    assert [(e.name, e.data["name"]) for e in seen] == [(ev.ACTION, "reboot")]
+
+
 def test_state_reports_live_playback_for_the_soloist_updater():
     class Backend:
         name = "x"
